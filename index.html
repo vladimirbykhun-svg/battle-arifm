@@ -1,0 +1,1112 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Математична Пригода</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+        }
+
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            background-color: #222;
+            font-family: 'Press Start 2P', monospace;
+            overflow: hidden;
+        }
+
+        #game-container {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            image-rendering: pixelated;
+            z-index: 1;
+        }
+
+        .screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(34, 34, 34, 0.95);
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 10;
+        }
+
+        .screen.active {
+            display: flex;
+        }
+
+        #screen-map {
+            background-color: transparent;
+        }
+
+        /* Minecraft UI Style */
+        .mc-panel {
+            background-color: #c6c6c6;
+            border: 6px solid;
+            border-color: #ffffff #555555 #555555 #ffffff;
+            padding: 20px;
+            color: #000;
+            text-align: center;
+            max-width: 90%;
+            max-height: 90%;
+            overflow-y: auto;
+        }
+
+        .mc-btn {
+            background-color: #c6c6c6;
+            border: 4px solid;
+            border-color: #ffffff #555555 #555555 #ffffff;
+            color: #000;
+            font-family: 'Press Start 2P', monospace;
+            padding: 15px 20px;
+            margin: 10px;
+            cursor: pointer;
+            font-size: 14px;
+            text-transform: uppercase;
+            box-shadow: inset -2px -2px 0px rgba(0,0,0,0.25);
+            transition: transform 0.1s;
+            display: inline-block;
+        }
+
+        .mc-btn:active {
+            border-color: #555555 #ffffff #ffffff #555555;
+            box-shadow: inset 2px 2px 0px rgba(0,0,0,0.25);
+            transform: scale(0.95);
+        }
+
+        .nav-back {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            padding: 10px;
+            font-size: 10px;
+            z-index: 100;
+        }
+
+        h1, h2, h3 {
+            margin-top: 0;
+            text-shadow: 2px 2px 0px #fff;
+            line-height: 1.5;
+        }
+
+        p { line-height: 1.5; }
+
+        /* Map HUD */
+        .hud {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            z-index: 5;
+        }
+        .hud-item {
+            background-color: rgba(0,0,0,0.7);
+            color: #fff;
+            padding: 10px;
+            border: 2px solid #fff;
+            font-size: 12px;
+        }
+
+        /* Touch Controls */
+        .dpad {
+            position: absolute;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: grid;
+            grid-template-columns: 60px 60px 60px;
+            grid-template-rows: 60px 60px 60px;
+            gap: 10px;
+            z-index: 5;
+        }
+        
+        @media (min-width: 768px) {
+            .dpad {
+                bottom: 50px;
+                grid-template-columns: 80px 80px 80px;
+                grid-template-rows: 80px 80px 80px;
+            }
+        }
+
+        .dpad-btn {
+            background-color: rgba(255, 255, 255, 0.5);
+            border: 4px solid #fff;
+            border-radius: 10px;
+            font-size: 24px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: #000;
+        }
+        .dpad-btn:active { background-color: rgba(200, 200, 200, 0.8); }
+        .btn-up { grid-column: 2; grid-row: 1; }
+        .btn-left { grid-column: 1; grid-row: 2; }
+        .btn-right { grid-column: 3; grid-row: 2; }
+        .btn-down { grid-column: 2; grid-row: 3; }
+
+        /* Character/Sword Select */
+        .grid-selector {
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            flex-wrap: wrap;
+            margin-top: 20px;
+        }
+        .select-item {
+            border: 4px solid transparent;
+            cursor: pointer;
+            padding: 10px;
+            background-color: #8b8b8b;
+        }
+        .select-item.selected {
+            border-color: #32CD32;
+            background-color: #fff;
+        }
+        .select-item img {
+            width: 80px;
+            height: 80px;
+            image-rendering: pixelated;
+        }
+
+        /* Battle Screen */
+        #screen-battle .mc-panel { width: 95%; max-width: 600px; }
+        .battle-arena {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            margin: 20px 0;
+            height: 120px;
+            position: relative;
+        }
+        .combatant {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: 100px;
+        }
+        .combatant img {
+            width: 80px;
+            height: 80px;
+            image-rendering: pixelated;
+            transition: all 0.2s;
+        }
+        
+        .hp-bar-bg {
+            width: 100%;
+            height: 15px;
+            background-color: #000;
+            border: 2px solid #fff;
+            margin-bottom: 5px;
+            position: relative;
+        }
+        .hp-bar-fill {
+            height: 100%;
+            background-color: #ff3333;
+            width: 100%;
+            transition: width 0.3s;
+        }
+        .hp-text {
+            position: absolute;
+            top: 1px; left: 0; width: 100%;
+            text-align: center;
+            font-size: 8px;
+            color: white;
+        }
+
+        .math-problem {
+            font-size: 24px;
+            margin: 15px 0;
+            background: #000;
+            color: #fff;
+            padding: 15px;
+            border: 4px inset #555;
+        }
+
+        /* Keypad */
+        .keypad {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            max-width: 300px;
+            margin: 0 auto;
+        }
+        .keypad-btn {
+            font-size: 20px;
+            padding: 15px 0;
+        }
+
+        /* Animations */
+        @keyframes swing {
+            0% { transform: translateX(0) rotate(0); }
+            50% { transform: translateX(40px) rotate(20deg); }
+            100% { transform: translateX(0) rotate(0); }
+        }
+        @keyframes swing-left {
+            0% { transform: translateX(0) rotate(0); }
+            50% { transform: translateX(-40px) rotate(-20deg); }
+            100% { transform: translateX(0) rotate(0); }
+        }
+        @keyframes hit-flash {
+            0% { filter: brightness(1); transform: scale(1); }
+            50% { filter: brightness(3) sepia(1) hue-rotate(300deg); transform: scale(0.9); }
+            100% { filter: brightness(1); transform: scale(1); }
+        }
+        @keyframes block {
+            0% { transform: scale(1); filter: brightness(1); }
+            50% { transform: scale(1.1); filter: brightness(1.5); }
+            100% { transform: scale(1); filter: brightness(1); }
+        }
+        @keyframes float-up {
+            0% { opacity: 1; transform: translateY(0); }
+            100% { opacity: 0; transform: translateY(-40px); }
+        }
+
+        .anim-attack { animation: swing 0.4s ease; }
+        .anim-attack-enemy { animation: swing-left 0.4s ease; }
+        .anim-hit { animation: hit-flash 0.4s ease; }
+        .anim-block { animation: block 0.4s ease; }
+
+        .dmg-number {
+            position: absolute;
+            color: red;
+            font-size: 24px;
+            font-weight: bold;
+            text-shadow: 2px 2px 0 #000;
+            animation: float-up 1s forwards;
+            pointer-events: none;
+            z-index: 20;
+        }
+        .dmg-block {
+            color: #32CD32;
+        }
+
+        .floating-msg {
+            position: fixed;
+            top: 20%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0,0,0,0.8);
+            color: #fff;
+            padding: 15px;
+            border: 2px solid #fff;
+            z-index: 1000;
+            font-size: 12px;
+            text-align: center;
+            opacity: 0;
+            transition: opacity 0.3s;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    
+    <canvas id="game-canvas"></canvas>
+
+    <div id="floating-msg" class="floating-msg"></div>
+
+    <div id="screen-loading" class="screen active">
+        <div class="mc-panel">
+            <h2>Завантаження...</h2>
+        </div>
+    </div>
+
+    <div id="screen-main" class="screen">
+        <button class="mc-btn nav-back" onclick="UI.showFloating('Ви в головному меню')">Назад</button>
+        <div class="mc-panel">
+            <h1>МАТЕМАТИЧНА<br>ПРИГОДА</h1>
+            <button class="mc-btn" style="width:100%" onclick="Game.startGame()">Грати</button>
+            <button class="mc-btn" style="width:100%" onclick="UI.showScreen('screen-char')">Вибір Героя</button>
+            <button class="mc-btn" style="width:100%" onclick="UI.showScreen('screen-shop')">Крамниця</button>
+            <button class="mc-btn" style="width:100%" onclick="UI.showScreen('screen-inventory')">Інвентар</button>
+        </div>
+    </div>
+
+    <div id="screen-char" class="screen">
+        <button class="mc-btn nav-back" onclick="UI.showScreen('screen-main')">Назад</button>
+        <div class="mc-panel">
+            <h2>Обери Героя</h2>
+            <div class="grid-selector" id="char-grid">
+                </div>
+        </div>
+    </div>
+
+    <div id="screen-map" class="screen">
+        <button class="mc-btn nav-back" onclick="Game.pauseToMenu()">Назад</button>
+        <div class="hud">
+            <div class="hud-item">ХП: <span id="hud-hp">50/50</span></div>
+            <div class="hud-item">Монети: <span id="hud-coins">0</span></div>
+        </div>
+        <div class="dpad">
+            <div class="dpad-btn btn-up" id="btn-up">▲</div>
+            <div class="dpad-btn btn-left" id="btn-left">◄</div>
+            <div class="dpad-btn btn-right" id="btn-right">►</div>
+            <div class="dpad-btn btn-down" id="btn-down">▼</div>
+        </div>
+    </div>
+
+    <div id="screen-sword" class="screen">
+        <button class="mc-btn nav-back" onclick="Game.fleeBattle()">Назад</button>
+        <div class="mc-panel">
+            <h2>Ворог близько!</h2>
+            <p>Обери зброю:</p>
+            <div class="grid-selector" id="sword-grid">
+                </div>
+            <br>
+            <button class="mc-btn" onclick="Battle.start()">У БІЙ!</button>
+        </div>
+    </div>
+
+    <div id="screen-battle" class="screen">
+        <button class="mc-btn nav-back" onclick="Game.fleeBattle()">Назад</button>
+        <div class="mc-panel">
+            <h3 id="battle-title" style="color: #32CD32;">Твій хід!</h3>
+            
+            <div class="battle-arena" id="battle-arena">
+                <div class="combatant" id="battle-player">
+                    <div class="hp-bar-bg"><div class="hp-bar-fill" id="b-player-hp-fill"></div><div class="hp-text" id="b-player-hp-txt">50/50</div></div>
+                    <img id="b-player-img" src="" alt="Player">
+                </div>
+                <div class="combatant" id="battle-enemy">
+                    <div class="hp-bar-bg"><div class="hp-bar-fill" id="b-enemy-hp-fill"></div><div class="hp-text" id="b-enemy-hp-txt">20/20</div></div>
+                    <img id="b-enemy-img" src="" alt="Enemy">
+                </div>
+            </div>
+
+            <div class="math-problem" id="battle-problem">2 + 2 = ?</div>
+            
+            <div class="keypad">
+                <button class="mc-btn keypad-btn" onclick="Battle.input('1')">1</button>
+                <button class="mc-btn keypad-btn" onclick="Battle.input('2')">2</button>
+                <button class="mc-btn keypad-btn" onclick="Battle.input('3')">3</button>
+                <button class="mc-btn keypad-btn" onclick="Battle.input('4')">4</button>
+                <button class="mc-btn keypad-btn" onclick="Battle.input('5')">5</button>
+                <button class="mc-btn keypad-btn" onclick="Battle.input('6')">6</button>
+                <button class="mc-btn keypad-btn" onclick="Battle.input('7')">7</button>
+                <button class="mc-btn keypad-btn" onclick="Battle.input('8')">8</button>
+                <button class="mc-btn keypad-btn" onclick="Battle.input('9')">9</button>
+                <button class="mc-btn keypad-btn" onclick="Battle.input('DEL')" style="background-color: #ff9999;">C</button>
+                <button class="mc-btn keypad-btn" onclick="Battle.input('0')">0</button>
+                <button class="mc-btn keypad-btn" onclick="Battle.submit()" style="background-color: #99ff99;">OK</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="screen-shop" class="screen">
+        <button class="mc-btn nav-back" onclick="UI.showScreen('screen-main')">Назад</button>
+        <div class="mc-panel">
+            <h2>Крамниця</h2>
+            <p>Твої монети: <span id="shop-coins">0</span></p>
+            <hr>
+            <div style="display:flex; flex-direction:column; gap:10px;">
+                <button class="mc-btn" onclick="Shop.buy('potionS', 10)">Мале зілля (+20 ХП) - 10 мон.</button>
+                <button class="mc-btn" onclick="Shop.buy('potionL', 20)">Велике зілля (+50 ХП) - 20 мон.</button>
+                <button class="mc-btn" onclick="Shop.buy('maxHp', 50)">+10 Макс ХП - 50 мон.</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="screen-inventory" class="screen">
+        <button class="mc-btn nav-back" onclick="UI.showScreen('screen-main')">Назад</button>
+        <div class="mc-panel">
+            <h2>Інвентар</h2>
+            <p>ХП: <span id="inv-hp">50/50</span></p>
+            <hr>
+            <div style="display:flex; flex-direction:column; gap:10px;">
+                <button class="mc-btn" onclick="Inventory.use('potionS')">Мале зілля (Маєш: <span id="inv-potS">0</span>)</button>
+                <button class="mc-btn" onclick="Inventory.use('potionL')">Велике зілля (Маєш: <span id="inv-potL">0</span>)</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="screen-result" class="screen">
+        <button class="mc-btn nav-back" onclick="UI.showScreen('screen-main')">Назад</button>
+        <div class="mc-panel">
+            <h2 id="result-title">Перемога!</h2>
+            <p id="result-text">Ти отримав 10 монет!</p>
+            <button class="mc-btn" onclick="Game.endBattleResult()">На карту</button>
+        </div>
+    </div>
+
+</div>
+
+<script>
+/* ==========================================
+   CONFIG & ASSETS
+========================================== */
+const ASSETS = {
+    bg: 'https://i.ibb.co/xq69r4Qq/fon.jpg',
+    chars: [
+        'https://i.ibb.co/qYqhFcr1/pers01.png',
+        'https://i.ibb.co/nMw00XHt/pers02.png'
+    ],
+    enemies: [
+        'https://i.ibb.co/mYbvNSp/vrag01.png',
+        'https://i.ibb.co/gkpV9S9/vrag02.png',
+        'https://i.ibb.co/TMbHsy2r/vrag03.png',
+        'https://i.ibb.co/d0McKx0j/vrag04.png',
+        'https://i.ibb.co/qMqMGDPq/vrag05.png',
+        'https://i.ibb.co/RTQZ001M/vrag06.png',
+        'https://i.ibb.co/svrCz0Gy/vrag07.png'
+    ],
+    swords: [
+        'https://i.ibb.co/xq1bBPW4/me01.png',
+        'https://i.ibb.co/8LNP5dh3/me02.png',
+        'https://i.ibb.co/9kPhw4Pd/me03.png'
+    ]
+};
+
+const IMAGES = {
+    chars: [],
+    enemies: [],
+    swords: []
+};
+
+/* ==========================================
+   STATE MANAGEMENT
+========================================== */
+const DEFAULT_STATE = {
+    hp: 50,
+    maxHp: 50,
+    coins: 0,
+    charId: 0,
+    swordId: 0,
+    inventory: { potionS: 0, potionL: 0 },
+    playerX: 1000,
+    playerY: 1000
+};
+
+let State = { ...DEFAULT_STATE };
+
+const Storage = {
+    save() {
+        localStorage.setItem('mathAdventureState', JSON.stringify(State));
+    },
+    load() {
+        const saved = localStorage.getItem('mathAdventureState');
+        if (saved) {
+            try {
+                State = { ...DEFAULT_STATE, ...JSON.parse(saved) };
+            } catch (e) {
+                State = { ...DEFAULT_STATE };
+            }
+        }
+    }
+};
+
+/* ==========================================
+   AUDIO SYSTEM
+========================================== */
+const AudioSys = {
+    ctx: null,
+    init() {
+        if (!this.ctx) {
+            const AudioContext = window.AudioContext || window.webkitAudioContext;
+            this.ctx = new AudioContext();
+        }
+        if (this.ctx.state === 'suspended') {
+            this.ctx.resume();
+        }
+    },
+    playTone(freq, type, duration, vol = 0.1) {
+        if (!this.ctx) return;
+        try {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start();
+            gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.00001, this.ctx.currentTime + duration);
+            osc.stop(this.ctx.currentTime + duration);
+        } catch(e) {} // fail silently if audio blocked
+    },
+    click() { this.playTone(600, 'sine', 0.1, 0.1); },
+    hit()   { this.playTone(150, 'sawtooth', 0.2, 0.2); },
+    miss()  { this.playTone(100, 'square', 0.3, 0.1); },
+    block() { this.playTone(400, 'triangle', 0.2, 0.1); },
+    win() {
+        this.playTone(440, 'sine', 0.1, 0.1);
+        setTimeout(() => this.playTone(554, 'sine', 0.1, 0.1), 100);
+        setTimeout(() => this.playTone(659, 'sine', 0.3, 0.1), 200);
+    },
+    lose() {
+        this.playTone(250, 'sawtooth', 0.4, 0.2);
+        setTimeout(() => this.playTone(200, 'sawtooth', 0.6, 0.2), 300);
+    }
+};
+
+/* ==========================================
+   MATH GENERATOR
+========================================== */
+const MathGen = {
+    recent: [],
+    rand(min, max) { return Math.floor(Math.random() * (max - min + 1)) + min; },
+    getProblem() {
+        let a, b, op, ans, str;
+        let valid = false;
+        
+        while (!valid) {
+            op = Math.random() < 0.5 ? '+' : '-';
+            if (op === '+') {
+                a = this.rand(2, 18);
+                b = this.rand(2, 20 - a);
+                ans = a + b;
+            } else {
+                a = this.rand(4, 20);
+                b = this.rand(2, a - 2);
+                ans = a - b;
+            }
+
+            if (a < 2 || b < 2 || a === 0 || a === 1 || b === 0 || b === 1) continue;
+            if (ans < 2 || ans > 20) continue;
+
+            str = `${a} ${op} ${b}`;
+            if (this.recent.includes(str)) continue;
+
+            valid = true;
+        }
+
+        this.recent.push(str);
+        if (this.recent.length > 5) this.recent.shift();
+
+        return { a, b, op, ans, text: `${str} = ?` };
+    }
+};
+
+/* ==========================================
+   UI CONTROLLER
+========================================== */
+const UI = {
+    currentScreen: 'screen-loading',
+    showScreen(id) {
+        AudioSys.click();
+        document.querySelectorAll('.screen').forEach(el => el.classList.remove('active'));
+        document.getElementById(id).classList.add('active');
+        this.currentScreen = id;
+        this.updateData();
+    },
+    updateData() {
+        // Map HUD
+        document.getElementById('hud-hp').innerText = `${State.hp}/${State.maxHp}`;
+        document.getElementById('hud-coins').innerText = State.coins;
+        // Shop
+        document.getElementById('shop-coins').innerText = State.coins;
+        // Inventory
+        document.getElementById('inv-hp').innerText = `${State.hp}/${State.maxHp}`;
+        document.getElementById('inv-potS').innerText = State.inventory.potionS;
+        document.getElementById('inv-potL').innerText = State.inventory.potionL;
+        // Selections
+        this.renderSelections();
+    },
+    renderSelections() {
+        const charGrid = document.getElementById('char-grid');
+        charGrid.innerHTML = '';
+        IMAGES.chars.forEach((img, idx) => {
+            const div = document.createElement('div');
+            div.className = `select-item ${State.charId === idx ? 'selected' : ''}`;
+            div.onclick = () => { State.charId = idx; AudioSys.click(); this.renderSelections(); Storage.save(); };
+            const i = document.createElement('img');
+            i.src = img.src;
+            div.appendChild(i);
+            charGrid.appendChild(div);
+        });
+
+        const swordGrid = document.getElementById('sword-grid');
+        swordGrid.innerHTML = '';
+        IMAGES.swords.forEach((img, idx) => {
+            const div = document.createElement('div');
+            div.className = `select-item ${State.swordId === idx ? 'selected' : ''}`;
+            div.onclick = () => { State.swordId = idx; AudioSys.click(); this.renderSelections(); Storage.save(); };
+            const i = document.createElement('img');
+            i.src = img.src;
+            div.appendChild(i);
+            swordGrid.appendChild(div);
+        });
+    },
+    msgTimeout: null,
+    showFloating(text) {
+        const msg = document.getElementById('floating-msg');
+        msg.innerText = text;
+        msg.style.opacity = 1;
+        if(this.msgTimeout) clearTimeout(this.msgTimeout);
+        this.msgTimeout = setTimeout(() => { msg.style.opacity = 0; }, 2000);
+    }
+};
+
+/* ==========================================
+   SHOP & INVENTORY
+========================================== */
+const Shop = {
+    buy(item, cost) {
+        if (State.coins >= cost) {
+            State.coins -= cost;
+            if (item === 'maxHp') {
+                State.maxHp += 10;
+                State.hp += 10;
+                UI.showFloating("+10 Макс ХП!");
+            } else {
+                State.inventory[item]++;
+                UI.showFloating("Придбано!");
+            }
+            Storage.save();
+            UI.updateData();
+            AudioSys.win();
+        } else {
+            UI.showFloating("Недостатньо монет!");
+            AudioSys.miss();
+        }
+    }
+};
+
+const Inventory = {
+    use(item) {
+        if (State.inventory[item] > 0) {
+            if (State.hp >= State.maxHp) {
+                UI.showFloating("Здоров'я вже повне!");
+                AudioSys.miss();
+                return;
+            }
+            State.inventory[item]--;
+            let heal = item === 'potionS' ? 20 : 50;
+            State.hp = Math.min(State.maxHp, State.hp + heal);
+            Storage.save();
+            UI.updateData();
+            UI.showFloating(`Відновлено ${heal} ХП!`);
+            AudioSys.win();
+        } else {
+            UI.showFloating("Немає цього зілля!");
+            AudioSys.miss();
+        }
+    }
+};
+
+/* ==========================================
+   GAME MAP & LOOP
+========================================== */
+const Game = {
+    canvas: null,
+    ctx: null,
+    isRunning: false,
+    mapWidth: 2000,
+    mapHeight: 2000,
+    keys: { up: false, down: false, left: false, right: false },
+    enemies: [],
+    lastTime: 0,
+    activeEnemy: null,
+
+    init() {
+        this.canvas = document.getElementById('game-canvas');
+        this.ctx = this.canvas.getContext('2d');
+        window.addEventListener('resize', () => this.resize());
+        this.resize();
+        this.setupInput();
+        this.spawnEnemies();
+    },
+    resize() {
+        this.canvas.width = window.innerWidth;
+        this.canvas.height = window.innerHeight;
+    },
+    setupInput() {
+        // Keyboard
+        window.addEventListener('keydown', e => this.handleKey(e.code, true));
+        window.addEventListener('keyup', e => this.handleKey(e.code, false));
+        
+        // Touch D-Pad
+        const bindTouch = (id, key) => {
+            const btn = document.getElementById(id);
+            const start = (e) => { e.preventDefault(); this.keys[key] = true; };
+            const end = (e) => { e.preventDefault(); this.keys[key] = false; };
+            btn.addEventListener('mousedown', start);
+            btn.addEventListener('mouseup', end);
+            btn.addEventListener('mouseleave', end);
+            btn.addEventListener('touchstart', start);
+            btn.addEventListener('touchend', end);
+        };
+        bindTouch('btn-up', 'up');
+        bindTouch('btn-down', 'down');
+        bindTouch('btn-left', 'left');
+        bindTouch('btn-right', 'right');
+    },
+    handleKey(code, isDown) {
+        if (code === 'ArrowUp' || code === 'KeyW') this.keys.up = isDown;
+        if (code === 'ArrowDown' || code === 'KeyS') this.keys.down = isDown;
+        if (code === 'ArrowLeft' || code === 'KeyA') this.keys.left = isDown;
+        if (code === 'ArrowRight' || code === 'KeyD') this.keys.right = isDown;
+    },
+    spawnEnemies() {
+        this.enemies = [];
+        for (let i = 0; i < 7; i++) {
+            this.enemies.push({
+                x: Math.random() * (this.mapWidth - 100) + 50,
+                y: Math.random() * (this.mapHeight - 100) + 50,
+                vx: 0, vy: 0,
+                timer: 0,
+                imgId: i % IMAGES.enemies.length,
+                cooldown: 0
+            });
+        }
+    },
+    startGame() {
+        AudioSys.init();
+        UI.showScreen('screen-map');
+        this.isRunning = true;
+        this.lastTime = performance.now();
+        requestAnimationFrame((t) => this.loop(t));
+    },
+    pauseToMenu() {
+        this.isRunning = false;
+        UI.showScreen('screen-main');
+    },
+    loop(time) {
+        if (!this.isRunning) return;
+        const dt = (time - this.lastTime) / 1000;
+        this.lastTime = time;
+        
+        this.update(dt);
+        this.draw();
+        
+        requestAnimationFrame((t) => this.loop(t));
+    },
+    update(dt) {
+        // Move player
+        const speed = 200;
+        if (this.keys.up) State.playerY -= speed * dt;
+        if (this.keys.down) State.playerY += speed * dt;
+        if (this.keys.left) State.playerX -= speed * dt;
+        if (this.keys.right) State.playerX += speed * dt;
+
+        // Bounds
+        State.playerX = Math.max(32, Math.min(this.mapWidth - 32, State.playerX));
+        State.playerY = Math.max(32, Math.min(this.mapHeight - 32, State.playerY));
+
+        // Update enemies
+        this.enemies.forEach(en => {
+            if (en.cooldown > 0) en.cooldown -= dt;
+
+            en.timer -= dt;
+            if (en.timer <= 0) {
+                en.timer = Math.random() * 2 + 1;
+                const angle = Math.random() * Math.PI * 2;
+                const spd = Math.random() * 30 + 10;
+                en.vx = Math.cos(angle) * spd;
+                en.vy = Math.sin(angle) * spd;
+                if(Math.random() < 0.3) { en.vx = 0; en.vy = 0; } // idle
+            }
+            en.x += en.vx * dt;
+            en.y += en.vy * dt;
+            en.x = Math.max(32, Math.min(this.mapWidth - 32, en.x));
+            en.y = Math.max(32, Math.min(this.mapHeight - 32, en.y));
+
+            // Collision
+            if (en.cooldown <= 0) {
+                const dx = en.x - State.playerX;
+                const dy = en.y - State.playerY;
+                const dist = Math.sqrt(dx*dx + dy*dy);
+                if (dist < 50) {
+                    this.triggerBattle(en);
+                }
+            }
+        });
+    },
+    draw() {
+        const cw = this.canvas.width;
+        const ch = this.canvas.height;
+        
+        // Camera
+        let camX = State.playerX - cw / 2;
+        let camY = State.playerY - ch / 2;
+        camX = Math.max(0, Math.min(this.mapWidth - cw, camX));
+        camY = Math.max(0, Math.min(this.mapHeight - ch, camY));
+
+        this.ctx.clearRect(0, 0, cw, ch);
+        
+        // Background (tiled/scaled logic)
+        const bg = IMAGES.bg;
+        if (bg) {
+            // Draw background wrapped/scaled to map size
+            // Since map is large, we draw the portion visible to camera
+            this.ctx.drawImage(bg, camX, camY, cw, ch, 0, 0, cw, ch);
+        }
+
+        // Draw enemies
+        this.enemies.forEach(en => {
+            const img = IMAGES.enemies[en.imgId];
+            if (img) {
+                const screenX = en.x - camX;
+                const screenY = en.y - camY;
+                if(en.cooldown > 0) this.ctx.globalAlpha = 0.5;
+                this.ctx.drawImage(img, screenX - 32, screenY - 32, 64, 64);
+                this.ctx.globalAlpha = 1.0;
+            }
+        });
+
+        // Draw Player
+        const pImg = IMAGES.chars[State.charId];
+        if (pImg) {
+            const screenX = State.playerX - camX;
+            const screenY = State.playerY - camY;
+            this.ctx.drawImage(pImg, screenX - 32, screenY - 32, 64, 64);
+        }
+    },
+    triggerBattle(enemy) {
+        this.isRunning = false;
+        this.activeEnemy = enemy;
+        
+        // Push player slightly back to avoid insta-retrigger
+        State.playerY += 20; 
+
+        UI.showScreen('screen-sword');
+    },
+    fleeBattle() {
+        if(this.activeEnemy) this.activeEnemy.cooldown = 3.0; // 3 sec safe time
+        this.startGame(); // resume map
+    },
+    endBattleResult() {
+        if(this.activeEnemy) this.activeEnemy.cooldown = 5.0; // 5 sec cooldown
+        this.startGame();
+    }
+};
+
+/* ==========================================
+   BATTLE SYSTEM
+========================================== */
+const Battle = {
+    isPlayerTurn: true,
+    currentProblem: null,
+    inputStr: "",
+    enemyHp: 20,
+    enemyMaxHp: 20,
+
+    start() {
+        UI.showScreen('screen-battle');
+        
+        // Setup visuals
+        document.getElementById('b-player-img').src = IMAGES.chars[State.charId].src;
+        document.getElementById('b-enemy-img').src = IMAGES.enemies[Game.activeEnemy.imgId].src;
+        
+        this.enemyMaxHp = MathGen.rand(20, 40);
+        this.enemyHp = this.enemyMaxHp;
+        
+        this.isPlayerTurn = true;
+        this.nextTurn();
+        this.updateBars();
+    },
+    updateBars() {
+        document.getElementById('b-player-hp-txt').innerText = `${State.hp}/${State.maxHp}`;
+        document.getElementById('b-player-hp-fill').style.width = `${(State.hp/State.maxHp)*100}%`;
+        
+        document.getElementById('b-enemy-hp-txt').innerText = `${this.enemyHp}/${this.enemyMaxHp}`;
+        document.getElementById('b-enemy-hp-fill').style.width = `${(this.enemyHp/this.enemyMaxHp)*100}%`;
+    },
+    nextTurn() {
+        this.inputStr = "";
+        this.currentProblem = MathGen.getProblem();
+        
+        const title = document.getElementById('battle-title');
+        if (this.isPlayerTurn) {
+            title.innerText = "Твій хід! Атакуй!";
+            title.style.color = "#32CD32";
+        } else {
+            title.innerText = "Хід ворога! Захищайся!";
+            title.style.color = "#ff3333";
+        }
+        
+        this.renderProblem();
+    },
+    renderProblem() {
+        document.getElementById('battle-problem').innerText = 
+            this.currentProblem.text.replace('?', this.inputStr || '_');
+    },
+    input(char) {
+        AudioSys.click();
+        if (char === 'DEL') {
+            this.inputStr = this.inputStr.slice(0, -1);
+        } else {
+            if (this.inputStr.length < 2) this.inputStr += char;
+        }
+        this.renderProblem();
+    },
+    submit() {
+        if (!this.inputStr) return;
+        const answer = parseInt(this.inputStr);
+        const isCorrect = (answer === this.currentProblem.ans);
+        
+        const pImg = document.getElementById('b-player-img');
+        const eImg = document.getElementById('b-enemy-img');
+        const arena = document.getElementById('battle-arena');
+
+        if (this.isPlayerTurn) {
+            if (isCorrect) {
+                // Player Attack Correct
+                AudioSys.hit();
+                this.anim(pImg, 'anim-attack');
+                setTimeout(() => {
+                    this.anim(eImg, 'anim-hit');
+                    let dmg = 10 + (State.swordId * 5); // Sword 0: 10, 1: 15, 2: 20
+                    this.enemyHp = Math.max(0, this.enemyHp - dmg);
+                    this.spawnDmgText(eImg, `-${dmg}`);
+                    this.updateBars();
+                    this.checkWin();
+                }, 200);
+            } else {
+                // Player Attack Miss
+                AudioSys.miss();
+                this.anim(pImg, 'anim-attack');
+                setTimeout(() => this.spawnDmgText(eImg, "Промах", true), 200);
+                setTimeout(() => this.switchTurn(), 1000);
+            }
+        } else {
+            if (isCorrect) {
+                // Player Defend Correct
+                AudioSys.block();
+                this.anim(pImg, 'anim-block');
+                this.spawnDmgText(pImg, "Блок!", true, true);
+                setTimeout(() => this.switchTurn(), 1000);
+            } else {
+                // Player Defend Fail
+                AudioSys.hit();
+                this.anim(eImg, 'anim-attack-enemy');
+                setTimeout(() => {
+                    this.anim(pImg, 'anim-hit');
+                    let dmg = MathGen.rand(5, 10);
+                    State.hp = Math.max(0, State.hp - dmg);
+                    this.spawnDmgText(pImg, `-${dmg}`);
+                    this.updateBars();
+                    this.checkWin();
+                }, 200);
+            }
+        }
+    },
+    anim(el, className) {
+        el.classList.remove(className);
+        void el.offsetWidth; // trigger reflow
+        el.classList.add(className);
+    },
+    spawnDmgText(target, text, isMiss=false, isBlock=false) {
+        const div = document.createElement('div');
+        div.className = 'dmg-number';
+        if(isBlock) div.classList.add('dmg-block');
+        if(isMiss) div.style.color = '#fff';
+        div.innerText = text;
+        
+        const rect = target.getBoundingClientRect();
+        const arenaRect = document.getElementById('battle-arena').getBoundingClientRect();
+        
+        div.style.left = (rect.left - arenaRect.left + 20) + 'px';
+        div.style.top = (rect.top - arenaRect.top - 20) + 'px';
+        
+        document.getElementById('battle-arena').appendChild(div);
+        setTimeout(() => div.remove(), 1000);
+    },
+    switchTurn() {
+        this.isPlayerTurn = !this.isPlayerTurn;
+        this.nextTurn();
+    },
+    checkWin() {
+        setTimeout(() => {
+            if (this.enemyHp <= 0) {
+                AudioSys.win();
+                let reward = MathGen.rand(10, 20);
+                State.coins += reward;
+                Storage.save();
+                this.showResult("Перемога!", `Ти отримав ${reward} монет!`);
+            } else if (State.hp <= 0) {
+                AudioSys.lose();
+                State.hp = State.maxHp; // free revive for kids
+                State.coins = Math.max(0, State.coins - 5);
+                Storage.save();
+                this.showResult("Поразка...", "Ти втратив сили. Відновлення...");
+            } else {
+                this.switchTurn();
+            }
+        }, 1000);
+    },
+    showResult(title, text) {
+        document.getElementById('result-title').innerText = title;
+        document.getElementById('result-title').style.color = title === "Перемога!" ? "#32CD32" : "#ff3333";
+        document.getElementById('result-text').innerText = text;
+        UI.showScreen('screen-result');
+    }
+};
+
+
+/* ==========================================
+   BOOTSTRAP
+========================================== */
+function preloadImages() {
+    return new Promise(resolve => {
+        let loaded = 0;
+        let total = 1 + ASSETS.chars.length + ASSETS.enemies.length + ASSETS.swords.length;
+        
+        const onLoad = () => {
+            loaded++;
+            if (loaded >= total) resolve();
+        };
+
+        const bgImg = new Image();
+        bgImg.onload = onLoad;
+        bgImg.src = ASSETS.bg;
+        IMAGES.bg = bgImg;
+
+        ASSETS.chars.forEach(src => {
+            let img = new Image();
+            img.onload = onLoad; img.src = src;
+            IMAGES.chars.push(img);
+        });
+
+        ASSETS.enemies.forEach(src => {
+            let img = new Image();
+            img.onload = onLoad; img.src = src;
+            IMAGES.enemies.push(img);
+        });
+
+        ASSETS.swords.forEach(src => {
+            let img = new Image();
+            img.onload = onLoad; img.src = src;
+            IMAGES.swords.push(img);
+        });
+    });
+}
+
+window.onload = async () => {
+    Storage.load();
+    await preloadImages();
+    Game.init();
+    UI.showScreen('screen-main');
+};
+
+</script>
+</body>
+</html>
